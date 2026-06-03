@@ -1,7 +1,8 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:timezone/timezone.dart' as tz;
 import 'package:flutter/material.dart';
-import '../main.dart'; // navigatorKey එක පාවිච්චි කිරීමට
-import '../screens/sos_system/group_chat_screen.dart'; // Chat Screen එකට යාමට
+import '../main.dart';
+import '../screens/sos_system/group_chat_screen.dart';
 
 class NotificationService {
   static final FlutterLocalNotificationsPlugin _notificationsPlugin =
@@ -19,7 +20,6 @@ class NotificationService {
     const AndroidInitializationSettings androidSettings =
         AndroidInitializationSettings('@mipmap/ic_launcher');
 
-    // iOS/Darwin සඳහා විශේෂ සැකසුම්
     const DarwinInitializationSettings iosSettings =
         DarwinInitializationSettings(
           requestAlertPermission: true,
@@ -32,13 +32,11 @@ class NotificationService {
       iOS: iosSettings,
     );
 
-    // --- මෙන්න මෙතන තමයි වැරැද්ද නිවැරදි කළේ (settings: ලෙස ලබා දිය යුතුයි) ---
+    // --- FIX: 'settings:' යන නම භාවිතා කළ යුතුය ---
     await _notificationsPlugin.initialize(
-      settings: initSettings, // 'settings:' යන්න අනිවාර්ය වේ
+      settings: initSettings, // මෙතැන 'settings:' එකතු කළා
       onDidReceiveNotificationResponse: (NotificationResponse response) {
-        // නොටිෆිකේෂන් එක ක්ලික් කළාම මේ කොටස වැඩ කරයි
         if (response.payload != null && response.payload!.isNotEmpty) {
-          // Payload එකේ තියෙන groupId එක අරන් Chat එකට යනවා
           navigatorKey.currentState?.push(
             MaterialPageRoute(
               builder: (context) => GroupChatScreen(groupId: response.payload!),
@@ -49,7 +47,46 @@ class NotificationService {
     );
   }
 
-  // --- 2. ගෲප් චැට් මැසේජ් පෙන්වීමට ---
+  // --- 3. Lecture / Planner Weekly Alarm Schedule කිරීම (FIXED SYNTAX) ---
+  static Future<void> scheduleAlarm({
+    required int id,
+    required String title,
+    required String body,
+    required DateTime scheduledTime,
+  }) async {
+    final notificationTime = scheduledTime.subtract(const Duration(minutes: 5));
+    if (notificationTime.isBefore(DateTime.now())) return;
+
+    final tz.TZDateTime tzTime = tz.TZDateTime.from(notificationTime, tz.local);
+
+    // --- FIX: අලුත් Version එකේදී මේ හැම එකක්ම නම සහිතව (Named Arguments) දිය යුතුයි ---
+    await _notificationsPlugin.zonedSchedule(
+      id: id, // positional වෙනුවට named කළා
+      title: title, // positional වෙනුවට named කළා
+      body: body, // positional වෙනුවට named කළා
+      scheduledDate: tzTime, // positional වෙනුවට named කළා
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'planner_channel_v4',
+          'Academic Reminders',
+          channelDescription: 'Reminders for lectures and assignments',
+          importance: Importance.max,
+          priority: Priority.high,
+          playSound: true,
+        ),
+        iOS: DarwinNotificationDetails(
+          presentAlert: true,
+          presentBadge: true,
+          presentSound: true,
+          interruptionLevel: InterruptionLevel.active,
+        ),
+      ),
+      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+    );
+  }
+
+  // --- 2. ගෲප් චැට් මැසේජ් පෙන්වීමට (පොඩ්ඩක්වත් වෙනස් කර නැත) ---
   static Future<void> showChatNotification({
     required int id,
     required String groupName,
@@ -80,11 +117,11 @@ class NotificationService {
       title: groupName,
       body: "$senderName: $message",
       notificationDetails: details,
-      payload: groupId, // ක්ලික් කළාම හඳුනාගැනීමට ID එක යවනවා
+      payload: groupId,
     );
   }
 
-  // --- 3. SOS Notification (කලින් තිබූ කේතයම වේ) ---
+  // --- 4. SOS Notification (කලින් තිබූ Code එකම වේ) ---
   static Future<void> showSOSNotification(String type, String address) async {
     const NotificationDetails details = NotificationDetails(
       iOS: DarwinNotificationDetails(
@@ -111,7 +148,7 @@ class NotificationService {
     );
   }
 
-  // --- 4. Help Offer Notification (කලින් තිබූ කේතයම වේ) ---
+  // --- 5. Help Offer Notification (කලින් තිබූ Code එකම වේ) ---
   static Future<void> showHelpOfferNotification({
     required int id,
     required String helperName,
@@ -128,6 +165,7 @@ class NotificationService {
       android: AndroidNotificationDetails(
         'help_offer_channel_id',
         'Help Offers',
+        channelDescription: 'Notifications when helpers offer to assist',
         importance: Importance.max,
         priority: Priority.high,
         playSound: true,
@@ -142,7 +180,7 @@ class NotificationService {
     );
   }
 
-  // --- 5. Help Accepted Notification (කලින් තිබූ කේතයම වේ) ---
+  // --- 6. Help Accepted Notification (කලින් තිබූ Code එකම වේ) ---
   static Future<void> showHelpAcceptedNotification({
     required int id,
     required String category,
@@ -179,7 +217,7 @@ class NotificationService {
     );
   }
 
-  // --- 6. Safe Status Notification (කලින් තිබූ කේතයම වේ) ---
+  // --- 7. Safe Status Notification (කලින් තිබූ Code එකම වේ) ---
   static Future<void> showSafeNotification(String userName) async {
     const NotificationDetails details = NotificationDetails(
       iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),

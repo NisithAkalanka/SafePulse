@@ -3,60 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-// ඔබේ ප්‍රොජෙක්ට් පෝල්ඩරයට අනුව මෙම Imports නිවැරදි බවට වග බලා ගන්න
+// --- Imports ---
 import 'sos_system/home_screen.dart';
 import 'sos_system/guardian_map_screen.dart';
 import 'sos_system/admin_full_dashboard.dart';
-import 'sos_system/login_screen.dart'; // 💡 අත්‍යවශ්‍යයි
+import 'sos_system/login_screen.dart';
+import 'sos_system/student_hub_screen.dart'; // 💡 ප්ලෑනර් එක සඳහා මෙය එක් කළා
 import 'lost_found_system/lost_found_feed_screen.dart';
-import 'marketPlace_system/market_home.dart';
 import 'help_screen.dart';
-
-// Placeholder (සාමාජිකයින්ගේ ඉතිරි වැඩ සඳහා)
-class PlaceholderScreen extends StatelessWidget {
-  final String title;
-  const PlaceholderScreen(this.title, {super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-        centerTitle: true,
-        backgroundColor: isDark ? const Color(0xFF1B1B22) : Colors.white,
-        foregroundColor: isDark ? Colors.white : Colors.black,
-        elevation: 0,
-      ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.engineering_outlined,
-              size: 80,
-              color: isDark ? const Color(0xFFB7BBC6) : Colors.grey,
-            ),
-            const SizedBox(height: 10),
-            Text(
-              "$title Section",
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: isDark ? Colors.white : const Color(0xFF1B1B22),
-              ),
-            ),
-            const Text(
-              "SafePulse: Feature coming soon!",
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 class MainNavigationScreen extends StatefulWidget {
   final int? initialTabIndex;
@@ -76,13 +30,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     super.initState();
     _checkUserRole();
 
-    // Login/logout තත්ත්වය සජීවීව බලාගන්න Listener එක
+    // Login/Logout තත්ත්වය සජීවීව බලාගන්න Listener එක
     FirebaseAuth.instance.authStateChanges().listen((user) {
       if (!mounted) return;
       if (user == null) {
         setState(() {
           _userRole = 'student';
-          _selectedIndex = 0; // Logout වූ විට මුලටම හරවයි
+          _selectedIndex = 0; // Logout වූ විට SOS වෙත හරවා යවයි
         });
       } else {
         _checkUserRole();
@@ -123,7 +77,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     });
   }
 
-  // --- පද්ධතියේ පිටු ව්‍යුහය (Order must match items) ---
+  // --- පද්ධතියේ පිටු ව්‍යුහය (Order must match navigation items) ---
   List<Widget> _getScreens() {
     if (_userRole == 'admin') {
       return [
@@ -132,7 +86,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         const GuardianMapScreen(), // 2
         const HelpScreen(), // 3
         const LostFoundFeedScreen(), // 4
-        MarketHome(), // 5
+        const StudentHubScreen(), // 5 (💡 Market වෙනුවට)
       ];
     }
     return [
@@ -140,37 +94,30 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       const GuardianMapScreen(), // 1
       const HelpScreen(), // 2
       const LostFoundFeedScreen(), // 3
-      MarketHome(), // 4
+      const StudentHubScreen(), // 4 (💡 Market වෙනුවට)
     ];
   }
 
-  // --- 🎯 මෙන්න ඔයාගේ ප්‍රශ්නය විසඳූ වැදගත්ම Logic එක ---
   void _onItemTapped(int index) async {
-    // SOS ටැබ් එක (0) සෑමවිටම විවෘතය
     if (index == 0) {
       setState(() => _selectedIndex = index);
       return;
     }
 
-    // වෙනත් ඕනෑම ටැබ් එකක් එබීමට පෙර Login චෙක් කිරීම
     if (FirebaseAuth.instance.currentUser == null) {
-      // ලොග් වී නැති නිසා බලහත්කාරයෙන් Login Screen පෙන්වීම
+      // ලොග් වී නැති නිසා Login Screen පෙන්වීම
       await Navigator.push(
         context,
         MaterialPageRoute(builder: (context) => const LoginScreen()),
       );
 
-      // Login පිටුවේ සිට ආපසු පැමිණි පසු (යූසර් ලොග් වූවාදැයි පරීක්ෂාව)
       if (FirebaseAuth.instance.currentUser != null) {
-        // ලොග් වී ඇත්නම් භූමිකාව පරීක්ෂා කර ඔහු එබූ පිටුවට ගෙන යන්න
         await _checkUserRole();
         setState(() => _selectedIndex = index);
       } else {
-        // ලොග් නොවී හිතාමතාම පස්සට (Back) ආවේ නම් ඔහුව ආපහු මුලට (SOS) හරවා යවයි
         setState(() => _selectedIndex = 0);
       }
     } else {
-      // දැනටමත් ලොග් වී සිටී නම් සාමාන්‍ය පරිදි යෑම
       setState(() {
         _selectedIndex = index;
       });
@@ -182,7 +129,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final screens = _getScreens();
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Safety: භූමිකාව වෙනස් වූ විට දත්ත වැරදීම පාලනය කරයි
     if (_selectedIndex >= screens.length) {
       _selectedIndex = 0;
     }
@@ -193,11 +139,16 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           : const Color(0xFFF6F7FB),
       body: IndexedStack(index: _selectedIndex, children: screens),
 
-      // ලස්සන floating navigation bar එක
+      // ලස්සන Floating Navigation Bar එක
       bottomNavigationBar: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        padding: const EdgeInsets.fromLTRB(
+          12,
+          0,
+          12,
+          10,
+        ), // Padding පොඩ්ඩක් සකස් කළා
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(30),
+          borderRadius: BorderRadius.circular(35),
           child: Container(
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF1B1B22) : Colors.white,
@@ -256,10 +207,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     activeIcon: Icon(Icons.search_rounded),
                     label: "LOST",
                   ),
+                  // --- මෙන්න Market වෙනුවට Hub බට්න් එක ---
                   const BottomNavigationBarItem(
-                    icon: Icon(Icons.storefront_outlined),
-                    activeIcon: Icon(Icons.store),
-                    label: "MARKET",
+                    icon: Icon(Icons.calendar_month_outlined),
+                    activeIcon: Icon(Icons.calendar_month_rounded),
+                    label: "HUB", // ප්ලෑනර්/හබ්
                   ),
                 ],
               ),
